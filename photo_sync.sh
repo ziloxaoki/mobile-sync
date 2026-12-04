@@ -2,7 +2,18 @@
 set -euo pipefail
 
 # ---------------- CONFIG ----------------
-WIFI_SUBSTRING="${1:-KAC}"
+WIFI_SUBSTRINGS=("kac" "yese")
+
+SOURCE_DIRS=(
+    "$HOME/storage/DCIM/Camera"
+    "$HOME/storage/DCIM/DJI Album"
+)
+SYNCED_DIR="$HOME/storage/DCIM/Synced"
+RCLONE_REMOTE="truenas:uploads"
+LOG_FILE="$HOME/photo_sync.log"
+DEVICE_ID=$(getprop ro.product.model | tr ' ' '_')
+
+
 SOURCE_DIRS=(
     "$HOME/storage/DCIM/Camera"
     "$HOME/storage/DCIM/DJI Album"
@@ -30,10 +41,19 @@ SSID=$(get_ssid || echo "")
 log "Detected SSID: $SSID"
 
 SSID_LOWER=$(echo "$SSID" | tr '[:upper:]' '[:lower:]')
-MATCH_LOWER=$(echo "$WIFI_SUBSTRING" | tr '[:upper:]' '[:lower:]')
 
-if [[ -z "$SSID" || "$SSID_LOWER" != *"$MATCH_LOWER"* ]]; then
-    log "Wi-Fi does not match '$WIFI_SUBSTRING'. Skipping sync."
+WIFI_MATCH=false
+
+for MATCH in "${WIFI_SUBSTRINGS[@]}"; do
+    if [[ "$SSID_LOWER" == *"$MATCH"* ]]; then
+        WIFI_MATCH=true
+        log "Wi-Fi matches: '$MATCH'"
+        break
+    fi
+done
+
+if [[ -z "$SSID" || "$WIFI_MATCH" == false ]]; then
+    log "Wi-Fi does not match any allowed SSID. Skipping sync."
     exit 0
 fi
 
